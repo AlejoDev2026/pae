@@ -310,7 +310,7 @@ while ($stmt->fetch()) {
     $codigo = trim((string)($rowCodigo ?? ""));
     $producto = trim((string)($rowProducto ?? "Sin producto"));
     $categoriaProducto = trim((string)($rowCategoria ?? "Sin categoría"));
-    $unidadCobertura = trim((string)($rowUnidadCobertura ?? ""));
+    $unidadCoberturaExcel = trim((string)($rowUnidadCobertura ?? ""));
 //   $totalPacOriginal = (float)($rowTotalCantidad ?? 0);
 
 //     $uniCajaRaw = $rowUniCaja ?? null;
@@ -327,6 +327,13 @@ $totalCantidad = (float)($rowTotalCantidad ?? 0);
 
 $uniCajaRaw = $rowUniCaja ?? null;
 $uniCaja = is_numeric($uniCajaRaw) ? (int)round((float)$uniCajaRaw) : 0;
+$unidadCobertura = trim((string)($rowPresentacion ?? ""));
+if ($unidadCobertura === "") {
+    $unidadCobertura = trim((string)($rowEmbalaje ?? ""));
+}
+if ($unidadCobertura === "") {
+    $unidadCobertura = $unidadCoberturaExcel;
+}
 
 $calc = calcularPacUndDesdeTotal($totalCantidad, $uniCaja);
 
@@ -336,6 +343,8 @@ $calc = calcularPacUndDesdeTotal($totalCantidad, $uniCaja);
         "producto" => $producto,
         "categoria" => $categoriaProducto,
         "unidadCobertura" => $unidadCobertura,
+        "unidadCoberturaExcel" => $unidadCoberturaExcel,
+        "presentacion" => $unidadCobertura,
         "total" => $totalCantidad,
         // "totalPacOriginal" => $totalPacOriginal,
         "totalEnteroCalculo" => $calc["totalEnteroCalculo"],

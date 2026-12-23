@@ -1,0 +1,11 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/PlaneacionProgramaModalidadPreparacionesHelper.php';
+try{
+    programasValidarMetodo('POST');$usuario=programasUsuarioAutenticado();$entrada=programasEntrada();$programaId=pmpId($entrada['programaId']??'','programa');$modalidadId=pmpId($entrada['modalidadId']??'','modalidad');
+    if(!isset($entrada['preparacionIds'])||!is_array($entrada['preparacionIds'])||count($entrada['preparacionIds'])===0)programasFallar('Debes seleccionar al menos una preparación',422,'preparaciones_requeridas');$ids=[];foreach($entrada['preparacionIds'] as $id)$ids[pmpId($id,'preparación')]=true;$ids=array_keys($ids);sort($ids,SORT_NUMERIC);
+    global$conexion;$conexion->begin_transaction();$contexto=pmpContexto($programaId,$modalidadId,true);$vinculadas=[];$omitidas=[];
+    foreach($ids as $preparacionId){$preparacion=programasFila('SELECT id,estado FROM PlaneacionPreparaciones WHERE id=? FOR UPDATE','i',[$preparacionId]);if(!$preparacion)programasFallar('Una preparación seleccionada no existe',404,'preparacion_no_encontrada');if((int)$preparacion['estado']!==1)programasFallar('Una preparación seleccionada está inactiva',409,'preparacion_inactiva');$actual=programasFila('SELECT id FROM PlaneacionProgramaModalidadPreparaciones WHERE programaModalidadId=? AND preparacionId=? AND estado=1 AND vigente=1 FOR UPDATE','ii',[$contexto['programaModalidadId'],$preparacionId]);if($actual){$omitidas[]=$preparacionId;continue;}$nuevo=programasEjecutar('INSERT INTO PlaneacionProgramaModalidadPreparaciones(programaModalidadId,programaId,modalidadId,preparacionId,estado,vigente,vinculadoAt,desvinculadoAt,createdBy,updatedBy,createdAt,updatedAt) VALUES(?,?,?,?,1,1,NOW(),NULL,?,?,NOW(),NOW())','iiiiii',[$contexto['programaModalidadId'],$programaId,$modalidadId,$preparacionId,$usuario['id'],$usuario['id']]);$vinculadas[]=['preparacionId'=>$preparacionId,'vinculoId'=>$nuevo['insertId']];}
+    $conexion->commit();programasResponder('si','Preparaciones vinculadas correctamente',['programaId'=>$programaId,'modalidadId'=>$modalidadId,'vinculadas'=>$vinculadas,'yaVinculadas'=>$omitidas],[],201);
+}catch(Throwable$e){programasManejarError($e,'No fue posible vincular las preparaciones');}
+?>

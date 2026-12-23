@@ -1,0 +1,5 @@
+USE `accionpo_pae`;
+SELECT DATABASE() AS baseActual;
+SELECT TABLE_NAME,ENGINE,TABLE_COLLATION FROM `information_schema`.TABLES WHERE TABLE_SCHEMA='accionpo_pae' AND TABLE_NAME IN ('PlaneacionProgramas','PlaneacionProgramaModalidades','usuarios','PlaneacionProgramaMinutasImportaciones');
+SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,CHARACTER_SET_NAME,COLLATION_NAME FROM `information_schema`.COLUMNS WHERE TABLE_SCHEMA='accionpo_pae' AND ((TABLE_NAME='PlaneacionProgramas' AND COLUMN_NAME='id') OR (TABLE_NAME='PlaneacionProgramaModalidades' AND COLUMN_NAME IN ('id','programaId','modalidadId')) OR (TABLE_NAME='usuarios' AND COLUMN_NAME='id')) ORDER BY TABLE_NAME,ORDINAL_POSITION;
+SELECT CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM `information_schema`.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='accionpo_pae' AND TABLE_NAME='PlaneacionProgramaModalidades' ORDER BY CONSTRAINT_NAME,ORDINAL_POSITION;

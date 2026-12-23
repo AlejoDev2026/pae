@@ -1,0 +1,2 @@
+<?php require_once __DIR__.'/PlaneacionSedesHelper.php';try{programasValidarMetodo('POST');programasUsuarioAutenticado();$f=programasEntrada()['filas']??[];if(!is_array($f)||count($f)<1||count($f)>500)programasFallar('El archivo no contiene una cantidad válida de filas',422,'archivo_invalido');programasResponder('si','Archivo validado correctamente',sedesValidarImportacion($f));}catch(Throwable $e){sedesResponderError($e,'No fue posible validar el archivo de sedes');}
+?>

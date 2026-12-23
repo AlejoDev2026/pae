@@ -6,6 +6,7 @@ import {
     FaBoxes,
     FaCheckCircle,
     FaExclamationTriangle,
+    FaFileDownload,
     FaPlus,
     FaSave,
     FaSearch,
@@ -895,6 +896,40 @@ export const CrearInventarioInicial = ({ setSidebar, navegar }) => {
         );
     };
 
+    const descargarFormatoCargaExcel = () => {
+        const hojaCarga = XLSX.utils.aoa_to_sheet([
+            ["ITEM", "PRODUCTO", "CONTEO FISICO"],
+        ]);
+        hojaCarga["!cols"] = [
+            { wch: 22 },
+            { wch: 55 },
+            { wch: 18 },
+        ];
+
+        /*
+         * El código interno puede contener ceros a la izquierda. La columna se
+         * deja como texto para que Excel no modifique el valor antes de cargarlo.
+         */
+        hojaCarga["A2"] = { t: "s", v: "" };
+        hojaCarga["A2"].z = "@";
+        hojaCarga["!ref"] = "A1:C2";
+
+        const hojaInstrucciones = XLSX.utils.aoa_to_sheet([
+            ["INSTRUCCIONES PARA LA CARGA DE INVENTARIO INICIAL"],
+            ["1. Registre un producto por fila en la hoja Inventario inicial."],
+            ["2. ITEM es obligatorio y debe coincidir exactamente con el código interno del producto activo."],
+            ["3. PRODUCTO es opcional; se usa únicamente como referencia durante la revisión de errores."],
+            ["4. CONTEO FISICO es obligatorio y debe ser una cantidad numérica mayor que cero."],
+            ["5. No cambie los encabezados de la primera hoja. Puede eliminar las filas vacías antes de guardar el archivo."],
+        ]);
+        hojaInstrucciones["!cols"] = [{ wch: 120 }];
+
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hojaCarga, "Inventario inicial");
+        XLSX.utils.book_append_sheet(libro, hojaInstrucciones, "Instrucciones");
+        XLSX.writeFile(libro, "Formato_carga_inventario_inicial.xlsx");
+    };
+
     const validar = () => {
         if (!usuario?.idUsuario) {
             toast.error("No se pudo identificar el usuario.");
@@ -1355,6 +1390,14 @@ export const CrearInventarioInicial = ({ setSidebar, navegar }) => {
                                                     {cargandoArchivo
                                                         ? "Cargando formato..."
                                                         : "Cargar formato Excel"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={descargarFormatoCargaExcel}
+                                                    className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm flex items-center gap-2 hover:bg-slate-50"
+                                                >
+                                                    <FaFileDownload />
+                                                    Descargar formato
                                                 </button>
                                                 {resultadoCargaArchivo?.errores?.length > 0 && (
                                                     <button

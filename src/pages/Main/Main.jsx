@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { ToastContainer, toast } from "react-toastify";
 
 import { Sidebar } from "../../components/common/Sidebar";
 
 import { Usuarios } from "../Usuarios/Usuarios";
 import { DetalleUsuarios } from "../Usuarios/DetalleUsuarios";
+import { Permisos } from "../Usuarios/Permisos";
 
 import { API_BASE } from "../../constants";
 import { primeraPaginaPermitida, puedeAbrirPagina } from "../../utils/permisos";
@@ -85,10 +86,13 @@ import AnalisisConteoFisicoInventario from "../Inventarios/Conteos/AnalisisConte
 import AjustesConteoFisicoInventario from "../Inventarios/Conteos/AjustesConteoFisicoInventario";
 import { CrearInventarioInicial } from "../Inventarios/InventarioInicial/CrearInventarioInicial";
 import { InventarioInicial } from "../Inventarios/InventarioInicial/InventarioInicial";
+import PlaneacionLayout from "../PlaneacionAlimentaria/PlaneacionLayout";
 
 
 export const Main = () => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const esPlaneacion = location.pathname === "/planeacion" || location.pathname.startsWith("/planeacion/");
 
     const usuarioGuardado = JSON.parse(localStorage.getItem("us"));
     const [usuario, setUsuario] = useState(usuarioGuardado);
@@ -153,7 +157,7 @@ export const Main = () => {
         // La sesión se sincroniza con el servidor al montar y luego mediante el intervalo.
         validarSesion();
 
-        const timer = setInterval(validarSesion, 5000);
+        const timer = setInterval(validarSesion, 300000);
 
         return () => clearInterval(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,7 +175,35 @@ export const Main = () => {
         setPagina(nuevaPagina);
     }, []);
 
+    const irPlaneacion = useCallback(() => {
+        navigate("/planeacion");
+    }, [navigate]);
+
+    const cerrarSesion = useCallback(async () => {
+        const usuarioActual = usuarioRef.current;
+
+        try {
+            const url = `${API_BASE}auth/autenticacion.php?case=3&id=${usuarioActual?.id || ""}`;
+            const res = await fetch(url);
+            const response = await res.json();
+
+            if (response.rpta === "si") {
+                localStorage.clear();
+                toast.success(response.mensaje || "Sesi\u00f3n cerrada correctamente");
+                navigate("/");
+                return;
+            }
+
+            toast.error(response.mensaje || "No fue posible cerrar la sesi\u00f3n");
+        } catch (error) {
+            console.error(error);
+            toast.error("Ocurri\u00f3 un error al cerrar sesi\u00f3n");
+        }
+    }, [navigate]);
+
     useEffect(() => {
+        if (esPlaneacion) return undefined;
+
         const hashInicial = window.location.hash.replace("#", "");
 
         if (hashInicial && puedeAbrirPagina(usuarioGuardado, hashInicial)) {
@@ -192,7 +224,7 @@ export const Main = () => {
 
         return () => window.removeEventListener("popstate", onPopState);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [esPlaneacion]);
 
     return (
         <>
@@ -200,6 +232,12 @@ export const Main = () => {
                 <>
                     <ToastContainer position="top-center" autoClose={5000} />
 
+                    {esPlaneacion ? (
+                        <PlaneacionLayout
+                            onVolverGestion={() => navigate("/main")}
+                            onCerrarSesion={cerrarSesion}
+                        />
+                    ) : (
                     <main className="md:h-screen w-screen flex bg-gray-200/70 overflow-hidden relative">
                         <div
                             className={`${sidebar ? "opacity-100 z-100" : "opacity-0"
@@ -211,6 +249,7 @@ export const Main = () => {
                             setIsOpen={setSidebar}
                             pagina={pagina}
                             navegar={navegar}
+                            onAbrirPlaneacion={irPlaneacion}
                         />
 
                         {pagina === "DashboardGeneral" && (
@@ -223,6 +262,10 @@ export const Main = () => {
 
                         {pagina === "DetalleUsuarios" && (
                             <DetalleUsuarios setSidebar={setSidebar} navegar={navegar} />
+                        )}
+
+                        {pagina === "Permisos" && (
+                            <Permisos setSidebar={setSidebar} navegar={navegar} />
                         )}
 
                         {pagina === "Despachos" && (
@@ -684,6 +727,7 @@ export const Main = () => {
 
 
                     </main>
+                    )}
                 </>
             )}
         </>

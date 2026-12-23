@@ -1,0 +1,19 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/PlaneacionProgramaModalidadPreparacionesHelper.php';
+try {
+    programasValidarMetodo('GET'); programasUsuarioAutenticado();
+    $programaId=pmpId(programasParametro('programaId',''),'programa'); $modalidadId=pmpId(programasParametro('modalidadId',''),'modalidad');
+    $contexto=pmpContexto($programaId,$modalidadId); $q=programasTexto(programasParametro('q',''));
+    $sql='SELECT v.id vinculoId,p.id preparacionId,p.nombre,p.estado,COUNT(DISTINCT pp.productoId) productosAsociados FROM PlaneacionProgramaModalidadPreparaciones v INNER JOIN PlaneacionPreparaciones p ON p.id=v.preparacionId LEFT JOIN PlaneacionPreparacionesProductos pp ON pp.preparacionId=p.id WHERE v.programaModalidadId=? AND v.programaId=? AND v.modalidadId=? AND v.estado=1 AND v.vigente=1';
+    $tipos='iii';$valores=[$contexto['programaModalidadId'],$programaId,$modalidadId];if($q!==''){$sql.=' AND p.nombre LIKE ?';$tipos.='s';$valores[]='%'.$q.'%';}
+    $filas=programasConsultar($sql.' GROUP BY v.id,p.id,p.nombre,p.estado ORDER BY p.nombre,p.id',$tipos,$valores);
+    $productosTodos=programasConsultar('SELECT pp.preparacionId,pp.productoId FROM PlaneacionPreparacionesProductos pp INNER JOIN PlaneacionProgramaModalidadPreparaciones v ON v.preparacionId=pp.preparacionId AND v.programaModalidadId=? AND v.programaId=? AND v.modalidadId=? AND v.estado=1 AND v.vigente=1 ORDER BY pp.preparacionId,pp.productoId','iii',[$contexto['programaModalidadId'],$programaId,$modalidadId]);$productosPorPreparacion=[];foreach($productosTodos as $producto)$productosPorPreparacion[(int)$producto['preparacionId']][]=(int)$producto['productoId'];
+    $grupos=pmpGruposOperables($contexto);$grupoIds=[];foreach($grupos as $g)$grupoIds[(int)$g['grupoBeneficiarioId']]=true;
+    $gramajes=programasConsultar('SELECT preparacionId,productoId,grupoBeneficiarioId,cantidadBrutaPorBeneficiario FROM PlaneacionProgramaGramajes WHERE programaId=? AND modalidadId=?', 'ii',[$programaId,$modalidadId]);$mapa=[];
+    foreach($gramajes as $g)if(isset($grupoIds[(int)$g['grupoBeneficiarioId']]))$mapa[$g['preparacionId'].':'.$g['productoId'].':'.$g['grupoBeneficiarioId']]=$g['cantidadBrutaPorBeneficiario'];
+    $bloqueadas=[];foreach(programasConsultar('SELECT DISTINCT preparacionId FROM PlaneacionProgramaGramajes WHERE programaId=? AND modalidadId=?','ii',[$programaId,$modalidadId]) as $bloqueo)$bloqueadas[(int)$bloqueo['preparacionId']]=true;
+    foreach($filas as &$fila){$productos=$productosPorPreparacion[(int)$fila['preparacionId']]??[];$esperadas=count($productos)*count($grupos);$pendientes=0;$positivas=0;$ceros=0;foreach($productos as $producto)foreach($grupos as $grupo){$clave=$fila['preparacionId'].':'.$producto.':'.$grupo['grupoBeneficiarioId'];$valor=$mapa[$clave]??null;if(!array_key_exists($clave,$mapa)||$valor===null)$pendientes++;elseif(preg_match('/^0(?:\.0+)?$/',(string)$valor))$ceros++;else$positivas++;}$estado=count($grupos)===0||count($productos)===0?'NO_DISPONIBLE':($pendientes===$esperadas?'SIN_CONFIGURAR':($pendientes>0?'INCOMPLETA':'COMPLETA'));$activa=(int)$fila['estado']===1;$fila=['vinculoId'=>(int)$fila['vinculoId'],'preparacionId'=>(int)$fila['preparacionId'],'nombre'=>$fila['nombre'],'preparacionActiva'=>$activa,'productosAsociados'=>(int)$fila['productosAsociados'],'puedeConfigurar'=>$activa&&count($grupos)>0&&count($productos)>0,'puedeDesvincular'=>!isset($bloqueadas[(int)$fila['preparacionId']]),'estadoGramajes'=>$estado,'cantidadesPendientes'=>$pendientes,'cantidadesConfiguradas'=>$positivas,'cantidadesConfiguradasEnCero'=>$ceros,'configuracionCompleta'=>$estado==='COMPLETA'];}
+    programasResponder('si','Preparaciones vinculadas consultadas correctamente',['contexto'=>$contexto,'gruposBeneficiariosDisponibles'=>count($grupos),'preparaciones'=>$filas]);
+}catch(Throwable $e){programasManejarError($e,'No fue posible consultar las preparaciones vinculadas');}
+?>

@@ -51,6 +51,8 @@ INSERT INTO Permisos (codigo, modulo, accion, nombre, descripcion) VALUES
     ('despachos.gestionar', 'despachos', 'gestionar', 'Gestionar despachos', 'Crea y modifica despachos y cargas.'),
     ('despachos.informes', 'despachos', 'exportar', 'Consultar informes de despachos', 'Consulta y exporta informes logísticos.'),
     ('inventario.catalogos', 'inventario', 'configurar', 'Administrar catálogos', 'Administra bodegas, ubicaciones, productos y códigos.'),
+    ('inventario.entradas.ver', 'inventario', 'ver', 'Consultar entradas de inventario', 'Consulta el listado y detalle de entradas de inventario.'),
+    ('inventario.entradas.gestionar', 'inventario', 'gestionar', 'Gestionar entradas de inventario', 'Crea, edita borradores y finaliza entradas de inventario.'),
     ('inventario.operacion.ver', 'inventario', 'ver', 'Consultar operación de inventario', 'Consulta entradas, salidas, traslados y ajustes.'),
     ('inventario.operacion.gestionar', 'inventario', 'gestionar', 'Gestionar operación de inventario', 'Crea y finaliza movimientos de inventario.'),
     ('inventario.control', 'inventario', 'controlar', 'Consultar control de inventario', 'Consulta existencias, lotes y kardex.'),
@@ -67,20 +69,20 @@ SELECT 1, id FROM Permisos WHERE estado = 1;
 
 INSERT IGNORE INTO RolesPermisos (idRol, idPermiso)
 SELECT 2, id FROM Permisos WHERE codigo IN (
-    'dashboard.ver', 'inventario.catalogos', 'inventario.operacion.ver', 'inventario.operacion.gestionar',
+    'dashboard.ver', 'inventario.catalogos', 'inventario.entradas.ver', 'inventario.entradas.gestionar', 'inventario.operacion.ver', 'inventario.operacion.gestionar',
     'inventario.control', 'inventario.configuracion', 'alistamiento.administrar', 'conteos.administrar',
     'conteos.ejecutar', 'reportes.exportar'
 );
 
 INSERT IGNORE INTO RolesPermisos (idRol, idPermiso)
 SELECT 3, id FROM Permisos WHERE codigo IN (
-    'dashboard.ver', 'inventario.operacion.ver', 'inventario.operacion.gestionar', 'inventario.control',
+    'dashboard.ver', 'inventario.entradas.ver', 'inventario.entradas.gestionar', 'inventario.operacion.ver', 'inventario.operacion.gestionar', 'inventario.control',
     'alistamiento.ejecutar', 'conteos.ejecutar'
 );
 
 INSERT IGNORE INTO RolesPermisos (idRol, idPermiso)
 SELECT 4, id FROM Permisos WHERE codigo IN (
-    'dashboard.ver', 'despachos.ver', 'despachos.gestionar', 'despachos.informes', 'inventario.control', 'reportes.exportar'
+    'dashboard.ver', 'despachos.ver', 'despachos.gestionar', 'despachos.informes', 'inventario.entradas.ver', 'inventario.entradas.gestionar', 'inventario.control', 'reportes.exportar'
 );
 
 INSERT IGNORE INTO RolesPermisos (idRol, idPermiso)
@@ -98,6 +100,25 @@ SET u.rol = CASE
     ELSE 5
 END;
 
-ALTER TABLE usuarios ADD CONSTRAINT fk_usuarios_rol FOREIGN KEY (rol) REFERENCES Roles (id) ON UPDATE CASCADE;
+-- Los nombres de llaves foráneas son únicos en toda la base de datos.
+-- La validación evita fallar si esta migración se ejecuta más de una vez o
+-- si `usuarios.rol` ya tiene una relación con Roles.
+SET @usuarios_rol_tiene_fk = (
+    SELECT COUNT(*)
+    FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'usuarios'
+      AND COLUMN_NAME = 'rol'
+      AND REFERENCED_TABLE_NAME = 'Roles'
+);
+
+SET @sql_usuarios_rol_fk = IF(
+    @usuarios_rol_tiene_fk = 0,
+    'ALTER TABLE usuarios ADD CONSTRAINT fk_usuarios_roles_rol FOREIGN KEY (rol) REFERENCES Roles (id) ON UPDATE CASCADE',
+    'SELECT 1'
+);
+PREPARE sentencia_usuarios_rol_fk FROM @sql_usuarios_rol_fk;
+EXECUTE sentencia_usuarios_rol_fk;
+DEALLOCATE PREPARE sentencia_usuarios_rol_fk;
 
 COMMIT;

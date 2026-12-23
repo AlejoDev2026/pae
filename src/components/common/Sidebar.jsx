@@ -22,7 +22,9 @@ import { useNavigate } from "react-router";
 import logo from "../../assets/logoPae.png";
 import { puedeAbrirPagina, tienePermiso } from "../../utils/permisos";
 
-export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
+const MOSTRAR_PLANEACION_ALIMENTARIA = true;
+
+export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar, onAbrirPlaneacion }) => {
   const navigate = useNavigate();
 
   const [openGroups, setOpenGroups] = useState({
@@ -147,6 +149,13 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
         pagina: "Usuarios",
         icono: <FaUser />,
         paginasRelacionadas: ["Usuarios", "DetalleUsuarios"],
+      },
+      {
+        id: "permisos",
+        label: "Permisos",
+        pagina: "Permisos",
+        icono: <FaUserGear />,
+        paginasRelacionadas: ["Permisos"],
       },
       {
         id: "despachos",
@@ -444,21 +453,21 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
         <button
           type="button"
           onClick={() => estadoPagina(item.pagina)}
-          className={`group flex w-full items-center text-left font-semibold transition-all duration-300 ${esSubItem
+          className={`group flex w-full items-center text-left font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${esSubItem
             ? "gap-2 rounded-lg px-2 py-2 text-[12px]"
-            : "gap-3 rounded-xl px-3 py-2.5 text-sm"
+            : "h-11 gap-3 rounded-xl px-3 text-sm"
             } ${activo
-              ? "bg-blue-800 text-white shadow-md"
-              : "text-slate-700 hover:bg-white hover:shadow-sm"
+              ? "bg-blue-800 text-white shadow-sm"
+              : "text-slate-700 hover:bg-[#DBEAFE]"
             }`}
         >
           <span
-            className={`flex items-center justify-center shrink-0 transition-all ${esSubItem
+            className={`flex items-center justify-center shrink-0 transition-colors ${esSubItem
               ? "h-7 w-7 rounded-lg text-[13px]"
               : "h-8 w-8 rounded-lg text-base"
               } ${activo
                 ? "bg-white/15 text-white"
-                : "bg-white text-blue-800 shadow-sm group-hover:bg-blue-50"
+                : "bg-white text-blue-800 shadow-sm group-hover:bg-[#DBEAFE]"
               }`}
           >
             {item.icono}
@@ -480,20 +489,20 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
         <button
           type="button"
           onClick={() => toggleSectionInventario(section.id)}
-          className={`group flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-sm font-bold transition-all duration-300 ${activa
+          className={`group flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${activa
             ? "bg-blue-50 text-blue-800 border border-blue-100"
             : abierta
               ? "bg-white text-slate-800 shadow-sm border border-slate-200"
-              : "bg-slate-100 text-slate-600 hover:bg-white hover:shadow-sm border border-transparent"
+              : "bg-white/70 text-slate-600 hover:bg-[#DBEAFE] border border-transparent"
             }`}
         >
           <span className="flex items-center gap-2 min-w-0">
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[13px] shrink-0 transition-all ${activa
+              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[13px] shrink-0 transition-colors ${activa
                 ? "bg-blue-800 text-white"
                 : abierta
                   ? "bg-blue-50 text-blue-800"
-                  : "bg-white text-blue-800 shadow-sm group-hover:bg-blue-50"
+                  : "bg-white text-blue-800 shadow-sm group-hover:bg-[#DBEAFE]"
                 }`}
             >
               {section.icono}
@@ -530,20 +539,20 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
         <button
           type="button"
           onClick={() => toggleGrupoPrincipal(item.id)}
-          className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold transition-all duration-300 ${activoGrupo
-            ? "bg-blue-800 text-white shadow-md"
+          className={`group flex h-11 w-full items-center justify-between rounded-xl px-3 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${activoGrupo
+            ? "bg-blue-800 text-white shadow-sm"
             : abierto
               ? "bg-white text-slate-800 shadow-sm"
-              : "text-slate-700 hover:bg-white hover:shadow-sm"
+              : "text-slate-700 hover:bg-[#DBEAFE]"
             }`}
         >
           <span className="flex items-center gap-3">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-lg text-base transition-all ${activoGrupo
+              className={`flex h-8 w-8 items-center justify-center rounded-lg text-base transition-colors ${activoGrupo
                 ? "bg-white/15 text-white"
                 : abierto
                   ? "bg-blue-50 text-blue-800"
-                  : "bg-white text-blue-800 shadow-sm group-hover:bg-blue-50"
+                  : "bg-white text-blue-800 shadow-sm group-hover:bg-[#DBEAFE]"
                 }`}
             >
               {item.icono}
@@ -606,11 +615,11 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
       )}
 
       <aside
-        className={`fixed left-0 top-0 z-50 h-screen w-[88vw] max-w-[320px] bg-slate-100 border-r border-slate-200 shadow-xl transition-transform duration-300 lg:static lg:w-[320px] lg:max-w-none lg:translate-x-0 lg:shadow-none ${isOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed left-0 top-0 z-50 h-screen w-[88vw] max-w-[260px] border-r border-slate-200 bg-[#EFF4FA] shadow-xl transition-transform duration-300 lg:static lg:w-[260px] lg:max-w-[260px] lg:translate-x-0 lg:shadow-none ${isOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between gap-3 px-5 py-5 border-b border-slate-200 bg-white">
+          <div className="flex h-[88px] shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5">
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-11 w-11 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden">
                 <img
@@ -621,8 +630,8 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
               </div>
 
               <div className="min-w-0">
-                <h1 className="text-base font-black text-slate-800 leading-tight">
-                  PAE
+                <h1 className="whitespace-nowrap text-[14px] font-black tracking-tight text-slate-800 leading-tight">
+                  {"Gesti\u00f3n PAE"}
                 </h1>
                 <p className="text-xs text-slate-500 font-semibold truncate">
                   Panel administrativo
@@ -639,7 +648,22 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto no-scrollbar px-4 py-5">
+          <div className="flex-1 overflow-y-auto no-scrollbar px-4 py-4">
+            {MOSTRAR_PLANEACION_ALIMENTARIA && (
+              <button
+              type="button"
+              onClick={() => {
+                onAbrirPlaneacion?.();
+                setIsOpen(false);
+              }}
+              className="mb-4 flex h-11 w-full items-center gap-3 rounded-xl border border-blue-200 bg-[#DBEAFE] px-3 text-left text-sm font-bold text-blue-800 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-blue-800 shadow-sm">
+                <FaClipboardList />
+              </span>
+              <span className="min-w-0 whitespace-nowrap text-[13px] tracking-tight">{"Planeaci\u00f3n Alimentaria"}</span>
+              </button>
+            )}
             <ul className="flex flex-col gap-2">{renderMenu(menu)}</ul>
           </div>
 
@@ -647,7 +671,7 @@ export const Sidebar = ({ isOpen, setIsOpen, pagina, navegar }) => {
             <button
               type="button"
               onClick={cerrarSesión}
-              className="w-full h-11 rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 font-bold transition-colors flex items-center justify-center gap-2"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 font-bold text-red-700 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
             >
               <FaRightFromBracket />
               Cerrar sesión

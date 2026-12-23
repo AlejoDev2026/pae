@@ -95,6 +95,14 @@ export default function AlistarOrdenInventario({
     const [finalizando, setFinalizando] = useState(false);
     const [confirmarFinalizacion, setConfirmarFinalizacion] =
         useState(false);
+    const [modalLotes, setModalLotes] = useState({
+        abierto: false,
+        detalle: null,
+        lotes: [],
+        cantidades: {},
+        cargando: false,
+        guardando: false,
+    });
     const [cambiosPendientes, setCambiosPendientes] = useState(false);
     const [version, setVersion] = useState(0);
 
@@ -310,6 +318,61 @@ export default function AlistarOrdenInventario({
         }
 
         return reservas;
+    };
+
+    const abrirDistribucionLotes = async (detalle) => {
+        if (!puedeGuardar || !detalle?.idDetalleOrden) return;
+
+        setModalLotes({
+            abierto: true, detalle, lotes: [], cantidades: {}, cargando: true, guardando: false,
+        });
+        try {
+            const resultado = await solicitarOrdenesJson(
+                ENDPOINTS_ORDENES_ALISTAMIENTO.lotesDisponibles,
+                { params: { idOrdenAlistamiento: idOrden, idDetalleOrden: detalle.idDetalleOrden, idUsuario, t: Date.now() } }
+            );
+            const lotes = Array.isArray(resultado?.data?.lotes) ? resultado.data.lotes : [];
+            const cantidades = Object.fromEntries(lotes.map((lote) => [
+                lote.idExistencia,
+                String(lote.cantidadReservadaPropia || 0),
+            ]));
+            setModalLotes((actual) => ({ ...actual, lotes, cantidades, cargando: false }));
+        } catch (errorLotes) {
+            toast.error(errorLotes?.message || "No fue posible consultar los lotes disponibles.");
+            setModalLotes((actual) => ({ ...actual, cargando: false }));
+        }
+    };
+
+    const guardarDistribucionLotes = async () => {
+        const asignaciones = modalLotes.lotes
+            .map((lote) => ({
+                idExistencia: Number(lote.idExistencia),
+                cantidad: valorNumero(modalLotes.cantidades[lote.idExistencia]),
+            }))
+            .filter((item) => item.cantidad > 0);
+        if (!asignaciones.length) {
+            toast.warning("Indica una cantidad para al menos un lote.");
+            return;
+        }
+        setModalLotes((actual) => ({ ...actual, guardando: true }));
+        try {
+            const resultado = await solicitarOrdenesJson(
+                ENDPOINTS_ORDENES_ALISTAMIENTO.distribuirLotes,
+                { method: "POST", body: {
+                    idOrdenAlistamiento: idOrden,
+                    idDetalleOrden: modalLotes.detalle.idDetalleOrden,
+                    versionRegistro: orden?.versionRegistro,
+                    idUsuario,
+                    asignaciones,
+                } }
+            );
+            toast.success(resultado?.mensaje || "Distribución por lotes actualizada.");
+            setModalLotes({ abierto: false, detalle: null, lotes: [], cantidades: {}, cargando: false, guardando: false });
+            setVersion((valor) => valor + 1);
+        } catch (errorDistribucion) {
+            toast.error(errorDistribucion?.message || "No fue posible actualizar la distribución por lotes.");
+            setModalLotes((actual) => ({ ...actual, guardando: false }));
+        }
     };
 
     const iniciarOrden = async () => {
@@ -646,6 +709,15 @@ export default function AlistarOrdenInventario({
                                                             Completo
                                                         </span>
                                                     )}
+                                                    {puedeGuardar ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => abrirDistribucionLotes(detalle)}
+                                                            className="rounded-full border border-violet-200 bg-violet-50 text-violet-800 px-3 py-1.5 hover:bg-violet-100"
+                                                        >
+                                                            Distribuir lotes
+                                                        </button>
+                                                    ) : null}
                                                 </div>
                                             </header>
 
@@ -784,6 +856,39 @@ export default function AlistarOrdenInventario({
                     </div>
                 )}
             </PaginaOrdenesAlistamiento>
+
+            {modalLotes.abierto ? (
+                <div className="fixed inset-0 z-50 bg-slate-950/45 p-3 sm:p-6 flex items-center justify-center" role="dialog" aria-modal="true">
+                    <section className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                        <header className="sticky top-0 bg-white border-b border-slate-200 p-4 flex items-start justify-between gap-4">
+                            <div>
+                                <h2 className="font-black text-slate-800">Distribuir por lotes</h2>
+                                <p className="mt-1 text-sm text-slate-500">{obtenerNombreProducto(modalLotes.detalle)}</p>
+                            </div>
+                            <button type="button" onClick={() => setModalLotes({ abierto: false, detalle: null, lotes: [], cantidades: {}, cargando: false, guardando: false })} disabled={modalLotes.guardando} className="text-slate-500 hover:text-slate-800">Cerrar</button>
+                        </header>
+                        <div className="p-4 space-y-3">
+                            <p className="text-sm text-slate-600">Define cuánto se alistará de cada lote. Solo se puede redistribuir antes de registrar o enviar cantidades de este producto.</p>
+                            {modalLotes.cargando ? <p className="py-8 text-center text-slate-500">Consultando lotes disponibles...</p> : modalLotes.lotes.length === 0 ? <p className="py-8 text-center text-slate-500">No hay lotes disponibles para este producto.</p> : modalLotes.lotes.map((lote) => (
+                                <div key={lote.idExistencia} className="rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-3 items-end">
+                                    <div>
+                                        <p className="font-bold text-slate-800">{lote.lote || "Sin lote"}</p>
+                                        <p className="text-xs text-slate-500">{lote.bodega || "Sin bodega"}{lote.ubicacion ? ` · ${lote.ubicacion}` : ""}{lote.fechaVencimiento ? ` · Vence: ${lote.fechaVencimiento}` : ""}</p>
+                                        <p className="mt-1 text-xs font-bold text-blue-800">Disponible: {formatearNumero(lote.cantidadMaxima)}</p>
+                                    </div>
+                                    <label className="text-sm font-bold text-slate-700">Cantidad a alistar
+                                        <input type="number" min="0" max={lote.cantidadMaxima} step="0.001" value={modalLotes.cantidades[lote.idExistencia] ?? "0"} onChange={(event) => setModalLotes((actual) => ({ ...actual, cantidades: { ...actual.cantidades, [lote.idExistencia]: event.target.value } }))} className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 text-right" />
+                                    </label>
+                                </div>
+                            ))}
+                        </div>
+                        <footer className="sticky bottom-0 bg-white border-t border-slate-200 p-4 flex justify-end gap-2">
+                            <button type="button" onClick={() => setModalLotes({ abierto: false, detalle: null, lotes: [], cantidades: {}, cargando: false, guardando: false })} disabled={modalLotes.guardando} className="h-10 px-4 rounded-xl border border-slate-300 font-bold">Cancelar</button>
+                            <button type="button" onClick={guardarDistribucionLotes} disabled={modalLotes.cargando || modalLotes.guardando} className="h-10 px-4 rounded-xl bg-blue-800 text-white font-bold disabled:opacity-60">{modalLotes.guardando ? "Guardando..." : "Guardar distribución"}</button>
+                        </footer>
+                    </section>
+                </div>
+            ) : null}
 
             <ModalConfirmacionOrden
                 visible={confirmarFinalizacion}

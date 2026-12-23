@@ -58,7 +58,6 @@ try {
     $errores = [];
     $validos = [];
     $vistos = [];
-    $repeticiones = [];
     $buscarProducto = $conexion->prepare(
         "SELECT pc.id, pc.codigo, pc.descripcion, pic.manejaVencimiento
          FROM ProductosCatalogo pc
@@ -68,7 +67,7 @@ try {
     );
     $buscarExistente = $conexion->prepare(
         "SELECT id, fechaVencimiento FROM InventarioLotes
-         WHERE idProducto = ? AND lote = ? LIMIT 1"
+         WHERE idProducto = ? AND lote = ? AND fechaVencimiento <=> NULLIF(?, '') LIMIT 1"
     );
 
     foreach ($registros as $indice => $registro) {
@@ -82,20 +81,10 @@ try {
             continue;
         }
 
-        $claveOriginal = $codigo . "|" . $loteOriginal;
-        $numeroVersion = intval($repeticiones[$claveOriginal] ?? 0);
-        $repeticiones[$claveOriginal] = $numeroVersion + 1;
-        $lote = $numeroVersion === 0
-            ? $loteOriginal
-            : $loteOriginal . "-V" . $numeroVersion;
-        if (strlen($lote) > 120) {
-            $errores[] = ["fila" => $fila, "codigo" => $codigo, "lote" => $loteOriginal, "motivo" => "El lote supera los 120 caracteres al agregar su versión."];
-            continue;
-        }
-
-        $clave = $codigo . "|" . $lote;
+        $lote = $loteOriginal;
+        $clave = $codigo . "|" . $lote . "|" . ($fecha ?? "__SIN_VENCIMIENTO__");
         if (isset($vistos[$clave])) {
-            $errores[] = ["fila" => $fila, "codigo" => $codigo, "lote" => $lote, "motivo" => "El lote normalizado está repetido en el archivo."];
+            $errores[] = ["fila" => $fila, "codigo" => $codigo, "lote" => $lote, "motivo" => "El mismo producto, lote y fecha de vencimiento está repetido en el archivo."];
             continue;
         }
         $vistos[$clave] = $fecha;
@@ -117,20 +106,15 @@ try {
         }
 
         $idProducto = intval($producto["id"]);
-        $buscarExistente->bind_param("is", $idProducto, $lote);
+        $fechaBusqueda = $fecha ?? "";
+        $buscarExistente->bind_param("iss", $idProducto, $lote, $fechaBusqueda);
         $buscarExistente->execute();
         $buscarExistente->bind_result($idExistenteDb, $fechaExistenteDb);
         $existente = $buscarExistente->fetch()
             ? ["id" => $idExistenteDb, "fechaVencimiento" => $fechaExistenteDb]
             : null;
         $buscarExistente->free_result();
-        if ($existente) {
-            $fechaExistente = $existente["fechaVencimiento"] ?: null;
-            if ($fechaExistente !== $fecha) {
-                $errores[] = ["fila" => $fila, "codigo" => $codigo, "lote" => $lote, "motivo" => "Ya existe con una fecha de vencimiento diferente; no se sobrescribirá."];
-            }
-            continue;
-        }
+        if ($existente) continue;
 
         $validos[] = ["fila" => $fila, "idProducto" => $idProducto, "codigo" => $codigo, "producto" => $producto["descripcion"], "lote" => $lote, "loteOriginal" => $loteOriginal, "fechaVencimiento" => $fecha];
     }

@@ -1,0 +1,2 @@
+<?php require_once __DIR__.'/PlaneacionSedesHelper.php'; try {programasValidarMetodo('GET');programasUsuarioAutenticado();$s=sedesPorId(sedesIdEntrada(programasParametro('idSede',''),'sede'));if(!$s)programasFallar('La sede no existe',404,'sede_no_encontrada');programasResponder('si','Sede consultada correctamente',sedesFormatear($s));}catch(Throwable $e){sedesResponderError($e,'No fue posible consultar la sede');}
+?>

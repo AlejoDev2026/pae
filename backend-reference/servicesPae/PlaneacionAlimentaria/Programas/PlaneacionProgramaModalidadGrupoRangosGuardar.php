@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/PlaneacionProgramaSedesModalidadesGruposHelper.php';
+function pmgrContextoGuardar(int $programaId, int $configuracionId): array { $fila=programasFila('SELECT id,estado,vigente,cancelada FROM PlaneacionProgramaModalidadGruposBeneficiarios WHERE id=? AND programaId=? LIMIT 1 FOR UPDATE','ii',[$configuracionId,$programaId]); if(!$fila || !(int)$fila['estado'] || (int)$fila['vigente']!==1 || (int)$fila['cancelada']===1) programasFallar('La configuración nutricional no está activa',409,'configuracion_nutricional_no_activa'); return $fila; }
+function pmgrUsoGuardar(int $id): array { $uso=programasFila('SELECT COUNT(*) total,COUNT(DISTINCT sedeId) sedes,COUNT(DISTINCT programaSedeJornadaModalidadId) jornadas FROM PlaneacionProgramaSedeJornadaModalidadGrupos WHERE programaModalidadGrupoId=? AND estado=1 AND vigente=1','i',[$id]); $historico=programasFila('SELECT COUNT(*) total FROM PlaneacionProgramaSedeJornadaModalidadGrupos WHERE programaModalidadGrupoId=? AND NOT (estado=1 AND vigente=1)','i',[$id]); $coberturas=programasFila('SELECT COUNT(*) total FROM PlaneacionCoberturas WHERE programaSedeJornadaModalidadGrupoId IN (SELECT id FROM PlaneacionProgramaSedeJornadaModalidadGrupos WHERE programaModalidadGrupoId=?)','i',[$id]); $gramajes=programasFila('SELECT COUNT(*) total FROM PlaneacionProgramaMenusPreparacionesGramajes WHERE programaModalidadGrupoId=?','i',[$id]); return ['asociacionesActivas'=>(int)$uso['total'],'sedesActivas'=>(int)$uso['sedes'],'jornadasActivas'=>(int)$uso['jornadas'],'asociacionesHistoricas'=>(int)$historico['total'],'coberturas'=>(int)$coberturas['total'],'gramajesMenus'=>(int)$gramajes['total']]; }
+function pmgrRangosGuardar(int $id): array { $r=programasConsultar('SELECT edadMinima,edadMaxima FROM PlaneacionProgramaModalidadGrupoRangosEdad WHERE programaModalidadGrupoId=? ORDER BY edadMinima,edadMaxima,id','i',[$id]); foreach($r as &$x){$x=['edadMinima'=>(int)$x['edadMinima'],'edadMaxima'=>(int)$x['edadMaxima']];}unset($x);return $r; }
+try {
+    programasValidarMetodo('POST'); $usuario=programasUsuarioAutenticado(); $entrada=programasEntrada();
+    $programaId=psmgId($entrada['programaId']??'','programa'); $configuracionId=psmgId($entrada['configuracionNutricionalId']??'','configuracion nutricional');
+    $rangos=psmgRangos($entrada['rangos']??null); $confirmado=$entrada['confirmarCompartida']??false;
+    if (!is_bool($confirmado) && !in_array($confirmado,[0,1,'0','1'],true)) programasFallar('La confirmación compartida no es válida',422,'confirmacion_invalida');
+    global $conexion; if (!$conexion->begin_transaction()) programasFallar('No fue posible iniciar la transacción',500,'transaccion_no_iniciada');
+    psmgPrograma($programaId,true); pmgrContextoGuardar($programaId,$configuracionId); $uso=pmgrUsoGuardar($configuracionId);
+    if ($uso['asociacionesHistoricas']>0 || $uso['coberturas']>0 || $uso['gramajesMenus']>0) programasFallar('No es posible modificar los grados directamente porque la configuración tiene historial, coberturas o gramajes. Requiere versionamiento.',409,'rangos_requieren_versionamiento');
+    if ($uso['asociacionesActivas']>1 && !filter_var($confirmado,FILTER_VALIDATE_BOOLEAN)) programasFallar('Esta configuración se reutiliza en otras sedes o jornadas. Confirma el cambio compartido para continuar.',409,'confirmacion_compartida_requerida');
+    programasEjecutar('DELETE FROM PlaneacionProgramaModalidadGrupoRangosEdad WHERE programaModalidadGrupoId=?','i',[$configuracionId]);
+    foreach ($rangos as $r) programasEjecutar('INSERT INTO PlaneacionProgramaModalidadGrupoRangosEdad(programaModalidadGrupoId,edadMinima,edadMaxima,createdBy,updatedBy,createdAt,updatedAt) VALUES(?,?,?,?,?,NOW(),NOW())','iiiii',[$configuracionId,$r['edadMinima'],$r['edadMaxima'],$usuario['id'],$usuario['id']]);
+    programasEjecutar('UPDATE PlaneacionProgramaModalidadGruposBeneficiarios SET updatedBy=?,updatedAt=NOW() WHERE id=?','ii',[$usuario['id'],$configuracionId]);
+    if (!$conexion->commit()) programasFallar('No fue posible confirmar la transacción',500,'transaccion_no_confirmada');
+    programasResponder('si','Grados actualizados correctamente',['configuracionNutricionalId'=>$configuracionId,'rangos'=>pmgrRangosGuardar($configuracionId),'uso'=>$uso]);
+} catch (Throwable $e) { programasManejarError($e,'No fue posible actualizar los grados'); }
+?>

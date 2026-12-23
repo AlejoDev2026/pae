@@ -1,0 +1,5 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/PlaneacionProgramaMinutasVistaPreviaHelper.php';
+try{programasValidarMetodo('POST');$u=programasUsuarioAutenticado();programasExigirPermiso($u,'PLANEACION_ALIMENTARIA_GESTIONAR');$p=minutaId($_POST['programaId']??'','programa');$m=minutaId($_POST['modalidadId']??'','modalidad');$ctx=minutaContexto($p,$m);mlArchivo($_FILES['archivo']??[]);$l=mlLeer($_FILES['archivo']['tmp_name'],$ctx);$v=mvValidar($l,$ctx);$vp=mvpVista($v,$ctx,$_FILES['archivo']['tmp_name']);programasResponder('si',$vp['vistaPreviaDisponible']?'Vista previa generada; no se realizó ninguna importación':'El archivo contiene errores y no permite generar vista previa',array_merge(['archivoLeido'=>$l['archivoLeido'],'lecturaValida'=>$l['lecturaValida'],'validacionCompleta'=>$v['validacionCompleta'],'archivoValido'=>$v['archivoValido'],'contexto'=>$ctx,'errores'=>$v['errores']],$vp));}catch(Throwable$e){programasManejarError($e,'No fue posible generar la vista previa de minutas');}
+?>

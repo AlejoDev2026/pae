@@ -584,6 +584,81 @@ switch ($case) {
         }
         break;
 
+    case 6:
+        try {
+            $roles = [];
+            $result = $conexion->query("SELECT id, codigo, nombre, color, esAdministrador FROM Roles WHERE estado = 1 ORDER BY nombre");
+            while ($fila = $result->fetch_assoc()) $roles[] = $fila;
+            $permisos = [];
+            $result = $conexion->query("SELECT id, codigo, modulo, accion, nombre, descripcion FROM Permisos WHERE estado = 1 ORDER BY modulo, nombre");
+            while ($fila = $result->fetch_assoc()) $permisos[] = $fila;
+            $rolesPermisos = [];
+            $result = $conexion->query("SELECT idRol, idPermiso FROM RolesPermisos");
+            while ($fila = $result->fetch_assoc()) $rolesPermisos[] = $fila;
+            $usuariosPermisos = [];
+            $result = $conexion->query("SELECT idUsuario, idPermiso, permitido FROM UsuariosPermisos");
+            while ($fila = $result->fetch_assoc()) $usuariosPermisos[] = $fila;
+            $usuarios = [];
+            $result = $conexion->query("SELECT u.id, u.nombre, u.correo, u.rol, r.nombre AS rolNombre FROM usuarios u INNER JOIN Roles r ON r.id = u.rol WHERE u.estado = 1 ORDER BY u.nombre");
+            while ($fila = $result->fetch_assoc()) $usuarios[] = $fila;
+            echo json_encode(['rpta' => 'si', 'mensaje' => 'Permisos consultados correctamente', 'data' => compact('roles', 'permisos', 'rolesPermisos', 'usuarios', 'usuariosPermisos')]);
+        } catch (Throwable $e) {
+            error_log('Permisos case 6: ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['rpta' => 'no', 'mensaje' => 'No fue posible consultar los permisos', 'error' => $e->getMessage()]);
+        }
+        break;
+
+    case 7:
+        try {
+            $idRol = (int)($_POST['idRol'] ?? 0);
+            $seleccionados = json_decode($_POST['permisos'] ?? '[]', true);
+            if ($idRol <= 0 || !is_array($seleccionados)) throw new InvalidArgumentException('Los datos de permisos no son válidos.');
+            $stmtRol = $conexion->prepare('SELECT esAdministrador FROM Roles WHERE id = ? AND estado = 1');
+            $stmtRol->bind_param('i', $idRol); $stmtRol->execute(); $stmtRol->bind_result($esAdministrador);
+            if (!$stmtRol->fetch()) throw new InvalidArgumentException('El rol seleccionado no existe.');
+            $stmtRol->close();
+            if ((int)$esAdministrador === 1) throw new InvalidArgumentException('Los permisos del rol administrador no se pueden restringir.');
+            $ids = [];
+            foreach ($seleccionados as $idSeleccionado) {
+                $idPermiso = (int)$idSeleccionado;
+                if ($idPermiso > 0) $ids[$idPermiso] = $idPermiso;
+            }
+            $ids = array_values($ids);
+            $conexion->begin_transaction();
+            $stmtEliminar = $conexion->prepare('DELETE FROM RolesPermisos WHERE idRol = ?'); $stmtEliminar->bind_param('i', $idRol); $stmtEliminar->execute(); $stmtEliminar->close();
+            $stmtPermiso = $conexion->prepare('INSERT INTO RolesPermisos (idRol, idPermiso) SELECT ?, id FROM Permisos WHERE id = ? AND estado = 1');
+            foreach ($ids as $idPermiso) { $stmtPermiso->bind_param('ii', $idRol, $idPermiso); $stmtPermiso->execute(); }
+            $stmtPermiso->close(); $conexion->commit();
+            echo json_encode(['rpta' => 'si', 'mensaje' => 'Permisos del rol actualizados correctamente']);
+        } catch (Throwable $e) {
+            $conexion->rollback();
+            http_response_code(422); echo json_encode(['rpta' => 'no', 'mensaje' => $e instanceof InvalidArgumentException ? $e->getMessage() : 'No fue posible actualizar los permisos del rol', 'error' => 'Role permissions save failed']);
+        }
+        break;
+
+    case 8:
+        try {
+            $idUsuario = (int)($_POST['idUsuario'] ?? 0);
+            $cambios = json_decode($_POST['permisos'] ?? '[]', true);
+            if ($idUsuario <= 0 || !is_array($cambios)) throw new InvalidArgumentException('Los datos de permisos no son válidos.');
+            $conexion->begin_transaction();
+            $stmtEliminar = $conexion->prepare('DELETE FROM UsuariosPermisos WHERE idUsuario = ?'); $stmtEliminar->bind_param('i', $idUsuario); $stmtEliminar->execute(); $stmtEliminar->close();
+            $stmtInsertar = $conexion->prepare('INSERT INTO UsuariosPermisos (idUsuario, idPermiso, permitido) SELECT ?, id, ? FROM Permisos WHERE id = ? AND estado = 1');
+            foreach ($cambios as $cambio) {
+                if (!isset($cambio['idPermiso'], $cambio['permitido'])) continue;
+                $idPermiso = (int)$cambio['idPermiso']; $permitido = $cambio['permitido'] ? 1 : 0;
+                if ($idPermiso <= 0) continue;
+                $stmtInsertar->bind_param('iii', $idUsuario, $permitido, $idPermiso); $stmtInsertar->execute();
+            }
+            $stmtInsertar->close(); $conexion->commit();
+            echo json_encode(['rpta' => 'si', 'mensaje' => 'Permisos personalizados actualizados correctamente']);
+        } catch (Throwable $e) {
+            $conexion->rollback();
+            http_response_code(422); echo json_encode(['rpta' => 'no', 'mensaje' => $e instanceof InvalidArgumentException ? $e->getMessage() : 'No fue posible actualizar los permisos del usuario', 'error' => 'User permissions save failed']);
+        }
+        break;
+
     default:
         echo json_encode([
             "rpta" => "no",

@@ -210,6 +210,7 @@ try {
     }
 
     $loteEsc = esc($lote);
+    $fechaVencimientoSql = fechaONull($fechaVencimiento);
 
     $duplicado = obtenerFila("
         SELECT
@@ -224,6 +225,7 @@ try {
         FROM InventarioLotes
         WHERE idProducto = $idProducto
             AND lote = '$loteEsc'
+            AND fechaVencimiento <=> $fechaVencimientoSql
             " . ($id > 0 ? " AND id <> $id " : "") . "
         LIMIT 1
     ");
@@ -251,7 +253,7 @@ try {
     }
 
     if ($duplicado && $id > 0) {
-        responder("no", "Ya existe otro lote con ese código para el mismo producto");
+        responder("no", "Ya existe otro lote con ese código y fecha de vencimiento para el mismo producto");
     }
 
     if ($id > 0) {

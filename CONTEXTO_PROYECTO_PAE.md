@@ -734,6 +734,10 @@ No asumir que estos errores continúan activos, pero revisar esas áreas si reap
 
 ## 21. Principios visuales
 
+### 21.1. Regla de identidad para Planeación Alimentaria
+
+Los módulos de Planeación Alimentaria deben reproducir la identidad aprobada de Programas e Instituciones educativas. La guía operativa está en `backend-reference/database/documentacion/IDENTIDAD_VISUAL_PLANEACION_ALIMENTARIA.md` y es obligatoria antes de crear o ajustar pantallas, tablas, formularios y modales.
+
 El proyecto utiliza una interfaz administrativa moderna, limpia y funcional.
 
 Principios:
@@ -970,6 +974,14 @@ Un módulo solo se considera terminado cuando:
 La línea de trabajo del proyecto PAE ha sido construir módulos administrativos robustos, trazables, claros y progresivos. Se prioriza terminar cada flujo completo antes de abrir otro: base de datos, servicio, interfaz, validaciones, experiencia de usuario, exportación y documentación.
 
 La continuidad debe respetar lo ya acordado y evitar reescribir módulos terminados sin una razón técnica concreta.
+## Planeación Alimentaria — Etapa 8.6
+
+- `PlaneacionProgramaModalidadPreparaciones` vincula preparaciones maestras a un ciclo vigente de programa-modalidad y conserva historial con `estado=0` y `vigente=NULL`.
+- Los gramajes exigen una vinculación operativa de la preparación. Las cantidades continúan identificándose por programa, modalidad, preparación, producto y grupo; un ciclo nuevo recupera los gramajes maestros existentes.
+- No se permite desvincular una preparación cuando exista cualquier gramaje para su programa, modalidad y preparación, incluso si su cantidad es `NULL`.
+- Los estados consolidados de una preparación vinculada son `SIN_CONFIGURAR`, `INCOMPLETA`, `COMPLETA` y `NO_DISPONIBLE`; una matriz sin grupos o productos nunca es completa ni editable.
+- La interfaz de Preparaciones del programa se accede desde la ficha técnica y utiliza las rutas internas de listado y matriz; no agrega una entrada al sidebar.
+
 ## 21. Roles y permisos del sistema
 
 ### 21.1. Modelo
@@ -1010,3 +1022,29 @@ La migración de referencia es `backend-reference/database/migrations/2026-09-01
 - Publicación de migración y servicios, y validación de persistencia/transacciones contra MySQL real pendientes. Detalles y supuestos en `backend-reference/servicesPae/Inventario/OrdenesCompra/README.md`.
 
 - Recepci?n de compras: los listados de compras y el selector excluyen ?rdenes sin pendiente, calculado por rengl?n con entradas FINALIZADA. El historial y detalle de entradas muestran ?Finalizada con pendientes? si la compra a?n tiene saldo; estadoProceso permanece FINALIZADA para conservar bloqueos y movimientos. Requiere publicar RecepcionCompraSql.php y los servicios de consulta actualizados; no elimina ?rdenes ni requiere otra migraci?n.
+
+## Entornos, pruebas y despliegue
+
+- Se conserva un único código fuente y un mecanismo centralizado de conexión; los entornos se separan solo por configuración de proceso.
+- `PAE_TESTING=1` habilita exclusivamente conexión local de pruebas mediante variables de entorno. No se activa por HTTP, cookies o entradas de usuario; configuración incompleta detiene la ejecución sin recurrir a producción.
+- Herramientas, configuraciones y credenciales de prueba no se versionan ni se incluyen en paquetes productivos. Los archivos funcionales probados localmente son los mismos que se despliegan.
+- Cada módulo terminado debe incluir cuando aplique: migración versionada y validada, compatibilidad de motor, referencia estructural actualizada, paquete de despliegue, respaldo, reversión y pruebas posteriores.
+- Las pruebas automatizadas integrales son preferibles. No son condición obligatoria de cierre cuando existen pruebas funcionales reproducibles contra servicios reales, documentadas y con evidencia verificable de sus efectos.
+- Toda consulta SQL preparada para phpMyAdmin debe calificar explícitamente la base de datos en tablas y metadatos (por ejemplo, `accionpo_pae.Tabla`), o comenzar con `USE accionpo_pae;`; nunca depender del contexto activo ni de `information_schema`.
+- Publicación en producción solo con autorización expresa. Estados: implementado, validado localmente, listo para despliegue, desplegado, validado en producción y cerrado.
+- Entorno local definitivo: XAMPP con PHP en `E:\xampp\php\php.exe`, MariaDB local en `localhost:3306`, base `accionpo_pae` y usuario de pruebas `pae_local`. Las contraseñas se suministran exclusivamente mediante variables de proceso y no se documentan ni versionan.
+
+## Estándar obligatorio de calidad y evidencia
+
+- Cada criterio de aceptación funcional debe contar con una prueba específica y evidencia verificable. No se declara aprobada una funcionalidad general por haber superado únicamente uno de sus escenarios.
+- Las pruebas deben contemplar casos válidos, inválidos, valores límite, integridad de datos y efectos sobre funcionalidades relacionadas.
+- Todo defecto identificado durante una revisión debe corregirse y contar con una prueba de regresión que demuestre expresamente su solución.
+- Antes de generar un paquete de despliegue, verificar que los archivos incluidos correspondan exactamente a las versiones corregidas y probadas.
+- La aprobación debe sustentarse en resultados reales; lint, revisión estática o descripciones de funcionamiento no son evidencia suficiente por sí solos.
+- Aplicar este estándar sin crear herramientas adicionales innecesarias ni ampliar el alcance funcional de los módulos.
+
+## Compatibilidad obligatoria del backend
+
+- El aplicativo backend de producción debe ser compatible con PHP 7.2.34 bajo LiteSpeed. La versión de PHP de phpMyAdmin no representa la versión de ejecución del aplicativo.
+- Ningún paquete de despliegue se declara compatible sin lint y pruebas funcionales ejecutados con un intérprete real PHP 7.2.34 independiente del PHP local de XAMPP.
+- La herramienta permanente de validación es `E:\herramientas\php-7.2.34\php.exe`; su `php.ini` portátil habilita únicamente las extensiones requeridas por los servicios, sin modificar XAMPP ni el PATH global.

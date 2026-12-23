@@ -1,3 +1,17 @@
+# Instrucciones obligatorias — PAE
+Antes de editar, leer `docs/ESTADO_ACTUAL.md`, `docs/METODOLOGIA.md`, `docs/REGLAS_DESARROLLO.md`, `docs/REGLAS_NEGOCIO.md`, `docs/PROTOCOLO_PRUEBAS.md` y `docs/PROTOCOLO_DESPLIEGUE.md`. Consultar contexto e historial según el alcance. La documentación no sustituye la inspección del código y esquema reales. Si hay contradicciones, informar y solicitar decisión; no inventar requisitos. Trabajar únicamente en la fase autorizada. No modificar Logística ni producción sin autorización expresa. No declarar COMPLETADA una fase sin evidencia y aprobación del usuario. Actualizar ESTADO_ACTUAL e HISTORIAL_FASES al entregar, indicando archivos, pruebas, resultados, pendientes y siguiente paso. Revisar git status antes de editar; preservar cambios ajenos. No ejecutar dos agentes sobre los mismos archivos simultáneamente. No incluir secretos en documentación.
+
+Fuentes complementarias: `CONTEXTO_PROYECTO_PAE.md` (contexto general, entorno, compatibilidad y estándar de evidencia) y la documentación técnica de cada módulo (`backend-reference/database/documentacion/` y los `README.md` de cada fase en `backend-reference/database/migrations/PlaneacionAlimentaria/`). Estados de validación, política de pruebas y evidencias externas: `docs/PROTOCOLO_PRUEBAS.md`. Entorno y compatibilidad PHP: `docs/CONTEXTO_PROYECTO.md`. Claude Code y Codex usan este mismo conjunto; no existe metodología paralela para ninguno de los dos.
+
+El texto íntegro de la versión previa (551 líneas) se conserva en el Anexo A, sin modificaciones.
+
+
+---
+
+# Anexo A — Reglas técnicas heredadas (texto íntegro de la versión de Git, sin modificaciones)
+
+Este anexo conserva las reglas aprobadas de la versión previa de AGENTS.md (commit HEAD, 551 líneas). Reglas de proceso, fases y pruebas prevalecen en `docs/`. La sección 16 "Prioridad actual" está desactualizada: la prioridad vigente es la de `docs/ESTADO_ACTUAL.md`. Las secciones 15 y 16 no autorizan tocar Logística ni producción.
+
 # AGENTS.md
 
 ## 1. Rol del agente

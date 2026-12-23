@@ -4,6 +4,7 @@ import React, {
     useMemo,
     useState,
 } from "react";
+import { ExcelFormatoPesajeEntradaExporter } from "../../../informes/exporters/ExcelFormatoPesajeEntradaExporter";
 import { IoMenu } from "react-icons/io5";
 import {
     FaArrowRight,
@@ -36,6 +37,7 @@ export const EntradasInventario = ({
     const [entradas, setEntradas] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [finalizando, setFinalizando] = useState(false);
+    const [idEntradaExportando, setIdEntradaExportando] = useState(null);
 
     const [busqueda, setBusqueda] = useState("");
     const [fechaDesde, setFechaDesde] = useState("");
@@ -355,6 +357,74 @@ export const EntradasInventario = ({
         );
 
         estadoPagina("DetalleEntradaInventario");
+    };
+
+    const exportarEntradaExcel = async (entrada) => {
+        const idDocumento = Number(
+            entrada?.idDocumento ?? entrada?.idEntrada ?? entrada?.id ?? 0
+        );
+
+        if (!idDocumento) {
+            toast.error("No se pudo identificar la entrada para generar el formato.");
+            return;
+        }
+
+        if (obtenerEstadoProceso(entrada) !== "FINALIZADA") {
+            toast.info("El formato está disponible para entradas finalizadas.");
+            return;
+        }
+
+        setIdEntradaExportando(idDocumento);
+
+        try {
+            const params = new URLSearchParams({
+                idDocumento: String(idDocumento),
+                idEntrada: String(idDocumento),
+                t: String(Date.now()),
+            });
+
+            const respuesta = await fetch(
+                `${API_BASE_ENTRADAS}InventarioEntradasDetalle.php?${params.toString()}`,
+                {
+                    method: "GET",
+                    cache: "no-store",
+                    headers: {
+                        Accept: "application/json",
+                        "Cache-Control": "no-cache",
+                    },
+                }
+            );
+
+            const texto = await respuesta.text();
+            let resultado;
+
+            try {
+                resultado = JSON.parse(texto);
+            } catch {
+                throw new Error(texto || "El servicio devolvió una respuesta no válida.");
+            }
+
+            if (!respuesta.ok || !respuestaExitosa(resultado)) {
+                throw new Error(
+                    resultado?.mensaje ||
+                        resultado?.error ||
+                        "No fue posible consultar la entrada para generar el formato."
+                );
+            }
+
+            const data = resultado?.data || {};
+            await ExcelFormatoPesajeEntradaExporter.exportar({
+                documento: data?.documento || data?.entrada || entrada,
+                detalles: Array.isArray(data?.detalles) ? data.detalles : [],
+            });
+
+            toast.success("Formato de entrada generado correctamente.");
+        } catch (error) {
+            console.error("Error generando formato de entrada:", error);
+            toast.error(error?.message || "No fue posible generar el formato de entrada.");
+        } finally {
+            setIdEntradaExportando(null);
+        }
     };
 
     const editarEntrada = (entrada) => {
@@ -927,6 +997,13 @@ export const EntradasInventario = ({
                                                                 entrada
                                                             );
 
+                                                        const esOrdenCompra =
+                                                            String(
+                                                                entrada?.tipoOrigen ||
+                                                                    "MANUAL"
+                                                            ).toUpperCase() ===
+                                                            "ORDEN_COMPRA";
+
                                                         return (
                                                             <tr
                                                                 key={
@@ -946,10 +1023,6 @@ export const EntradasInventario = ({
                                                                                     `ENT-${idEntrada}`}
                                                                             </p>
 
-                                                                            <p className="text-xs text-slate-500">
-                                                                                {entrada?.tipoOrigen ||
-                                                                                    "MANUAL"}
-                                                                            </p>
                                                                         </div>
                                                                     </div>
                                                                 </td>
@@ -999,11 +1072,17 @@ export const EntradasInventario = ({
                                                                             "Entrada de mercancía"}
                                                                     </p>
 
-                                                                    <p className="text-xs text-slate-500">
-                                                                        {entrada?.codigoTipoDocumento ||
-                                                                            entrada?.naturaleza ||
-                                                                            ""}
-                                                                    </p>
+                                                                    <span
+                                                                        className={`mt-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                                                            esOrdenCompra
+                                                                                ? "border-violet-200 bg-violet-50 text-violet-700"
+                                                                                : "border-slate-200 bg-slate-100 text-slate-600"
+                                                                        }`}
+                                                                    >
+                                                                        {esOrdenCompra
+                                                                            ? "Orden de compra"
+                                                                            : "Manual"}
+                                                                    </span>
                                                                 </td>
 
                                                                 <td className="px-5 py-4">
@@ -1054,6 +1133,34 @@ export const EntradasInventario = ({
                                                                             <FaEye />
                                                                             Ver
                                                                         </button>
+
+                                                                        {obtenerEstadoProceso(
+                                                                            entrada
+                                                                        ) ===
+                                                                            "FINALIZADA" && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    exportarEntradaExcel(
+                                                                                        entrada
+                                                                                    )
+                                                                                }
+                                                                                disabled={
+                                                                                    idEntradaExportando ===
+                                                                                    idEntrada
+                                                                                }
+                                                                                className="h-10 px-4 rounded-xl border border-orange-800 bg-orange-800 text-white font-semibold flex items-center justify-center gap-2 hover:bg-orange-900 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                                                                                title="Generar formato F-LOG-03"
+                                                                            >
+                                                                                {idEntradaExportando ===
+                                                                                idEntrada ? (
+                                                                                    <FaSyncAlt className="animate-spin" />
+                                                                                ) : (
+                                                                                    <FaFileInvoice />
+                                                                                )}
+                                                                                Formato
+                                                                            </button>
+                                                                        )}
 
                                                                         {editable && (
                                                                             <button

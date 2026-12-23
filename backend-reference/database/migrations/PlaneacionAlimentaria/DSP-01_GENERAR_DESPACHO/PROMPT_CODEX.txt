@@ -1,0 +1,61 @@
+PAE — Planeación Alimentaria — DSP-01 / FASE SQL: Generar despacho.
+
+Trabaja sobre la referencia actual en E:\proyectos 2026\pae. El paquete DSP-01 adjunto
+contiene la estructura propuesta revisada sobre el respaldo de producción
+accionpo_pae (5)(1).sql y el contrato funcional. Lee los cinco documentos técnicos
+(01, 02, 03, 04, README) completos. Esta tarea es EXCLUSIVAMENTE validar e
+implementar la fase SQL local; no desarrollar PHP ni React.
+
+REGLAS INNEGOCIABLES:
+- No alterar tablas ya existentes. No modificar datos maestros, gramajes, menús,
+  preparaciones, coberturas, rutas, calendario, Logística ni Industrializado.
+- Los nueve objetos son exclusivos de Planeación; referencias a IDs de origen
+  son snapshots, no FK hacia las tablas existentes. FKs internas RESTRICT.
+- Equivalencias comerciales no se inventan ni se obligan en generación. El despacho
+  inicial conserva la necesidad exacta por producto y unidad configurada;
+  estadoConversion=PENDIENTE. Sin órdenes de salida ni movimientos de inventario.
+- Nombres de tablas y base siempre calificados exactamente, incluyendo
+  information_schema; UTF-8 sin BOM, sin heurísticas por nombres, PHP 7.2
+  será el mínimo futuro. No reabrir funcionalidades ya completadas.
+- Solo local: PAE_TESTING=1, localhost:3306, accionpo_pae, usuario local dedicado;
+  verificar identidad de conexión antes de operar. No conectar a cPanel.
+  Si falta acceso DPAPI/no coincide esquema, reportar exactamente el bloqueo;
+  no inventar resultados ni cambiar otros componentes. No aplicar migraciones
+  ajenas a esta fase si faltan fuentes.
+
+ENTREGABLE ÚNICO DE ESTA FASE:
+1. Copia el paquete a backend-reference/database/migrations/PlaneacionAlimentaria/
+   DSP-01_GENERAR_DESPACHO. Revisa estáticamente las nueve tablas, sus 222 columnas,
+   11 claves foráneas internas y 30 CHECK explícitos; contrástalas con el dump
+   y con MariaDB local. Corrige únicamente errores concretos del paquete,
+   especialmente tipos firmados/unsigned, nombres, sintaxis y precisión SQL.
+   No amplíes alcance ni cambies decisiones funcionales.
+2. Respalda local. Ejecuta 01 -> 02 -> 03. Verifica todas las tablas, columnas,
+   índices, restricciones (incluidos CHECK y FKs RESTRICT), 0 registros iniciales,
+   procedimientos temporales eliminados y ninguna modificación en fuentes.
+3. En una BD local desechable compatible o una transacción revertida, prueba:
+   a) instalación correcta; segunda aplicación rechaza sin tocar lo existente;
+   b) duplicado de token/usuario/programa bloqueado, token nuevo permitido;
+   c) duplicado de sede real por despacho bloqueado;
+   d) sede de otra ruta/despacho, consumo de otra sede/contexto y preparación
+      o detalle cruzado entre despachos rechazados por FK;
+   e) misma combinación de consumo en el mismo despacho bloqueada, en un
+      despacho distinto permitida (advertencia la implementará PHP);
+   f) cero cobertura/gramaje válido, negativo en gramaje rechazado, producto
+      con estado PENDIENTE sin equivalencia válido, cantidades exactas;
+   g) reversión bloqueada ante cualquier dato y ante dependencia externa,
+      reversión de estructuras vacías correcta, segunda reversión segura;
+   h) dejar la BD local final con la estructura aplicada y sin datos de prueba.
+   No manipular datos maestros para simular los casos. No probar reversión
+   con escrituras concurrentes. No ajustar el esquema de producción.
+4. Actualiza exclusivamente el dump estructural de referencia local con las
+   nuevas tablas si la ejecución fue exitosa (no modificar migraciones históricas).
+   Conserva los cuatro scripts, README y este prompt. Verifica git diff --check
+   y presenta lista exacta de archivos y resultados. Si hay un problema de
+   acceso local, conserva el paquete sin afirmar ejecución exitosa y entrega
+   evidencia estática.
+5. Devuelve informe final en tabla: prueba, esperado, resultado real. Reporta
+   cualquier corrección concreta y SQL definitivo de verificación posterior
+   que pueda ejecutar en cPanel. No ejecutar SQL en producción ni continuar
+   PHP/React. Fase SQL implementada/validada localmente queda pendiente de
+   aprobación del usuario y confirmación de producción para marcar COMPLETADA.

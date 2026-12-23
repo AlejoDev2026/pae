@@ -89,7 +89,12 @@ try {
             COALESCE(NULLIF(TRIM(p.codigo), ''), '') AS codigo,
             COALESCE(NULLIF(TRIM(p.descripcion), ''), 'Sin producto') AS producto,
             COALESCE(NULLIF(TRIM(cp.nombre), ''), 'Sin categoria') AS categoria,
-            COALESCE(MAX(NULLIF(TRIM(d.unidadCoberturaExcel), '')), '') AS unidadCobertura,
+            COALESCE(
+                NULLIF(TRIM(e.presentacion), ''),
+                NULLIF(TRIM(e.embalaje), ''),
+                MAX(NULLIF(TRIM(d.unidadCoberturaExcel), '')),
+                ''
+            ) AS unidadCobertura,
             SUM(COALESCE(d.cantidad, 0)) AS totalCantidad,
             p.idEmbalaje,
             e.producto_base AS productoBase,

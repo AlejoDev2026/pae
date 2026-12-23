@@ -408,12 +408,14 @@ function inv_obtener_o_crear_lote($detalle, $producto)
     }
 
     $loteEsc = inv_esc($loteTexto);
+    $fechaVencimientoSql = inv_fecha_o_null($fechaVencimiento);
 
     $loteExistente = inv_obtener_fila("
         SELECT id
         FROM InventarioLotes
         WHERE idProducto = $idProducto
             AND lote = '$loteEsc'
+            AND fechaVencimiento <=> $fechaVencimientoSql
         LIMIT 1
     ");
 

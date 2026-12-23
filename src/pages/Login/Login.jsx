@@ -78,7 +78,6 @@ export const Login = () => {
 
 
     const response = await res.json();
-    console.log(response);
     if (response.rpta === "si") {
       toast.success(response.mensaje);
       localStorage.setItem("st", response.token);
@@ -145,7 +144,6 @@ export const Login = () => {
 
   // Limpia el localStorage cada que se recarga el componente
   useEffect(() => {
-    console.log('aaaaaaaaaaacxzxczxczxca');
     localStorage.clear();
   }, []);
 

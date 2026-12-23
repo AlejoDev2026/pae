@@ -55,6 +55,8 @@ if ($conexion->connect_error) {
     exit;
 }
 
+require_once __DIR__ . '/permisos.php';
+
 switch ($case) {
     // 1. Valida correo y contraseña para iniciar sesión
     case 1:
@@ -208,16 +210,7 @@ switch ($case) {
 
             $stmtUpdate->close();
 
-            $permisos = [];
-            $stmtPermisos = $conexion->prepare("SELECT p.codigo FROM RolesPermisos rp INNER JOIN Permisos p ON p.id = rp.idPermiso AND p.estado = 1 WHERE rp.idRol = ? ORDER BY p.codigo");
-            if ($stmtPermisos) {
-                $stmtPermisos->bind_param("i", $rol);
-                if ($stmtPermisos->execute()) {
-                    $stmtPermisos->bind_result($codigoPermiso);
-                    while ($stmtPermisos->fetch()) $permisos[] = $codigoPermiso;
-                }
-                $stmtPermisos->close();
-            }
+            $permisos = obtenerPermisosUsuario($conexion, (int)$id, (int)$rol, (int)$esAdministrador === 1);
 
             echo json_encode([
                 "rpta" => "si",
@@ -304,16 +297,7 @@ switch ($case) {
 
             $stmtUsuario->close();
 
-            $permisos = [];
-            $stmtPermisos = $conexion->prepare("SELECT p.codigo FROM RolesPermisos rp INNER JOIN Permisos p ON p.id = rp.idPermiso AND p.estado = 1 WHERE rp.idRol = ? ORDER BY p.codigo");
-            if ($stmtPermisos) {
-                $stmtPermisos->bind_param("i", $rol);
-                if ($stmtPermisos->execute()) {
-                    $stmtPermisos->bind_result($codigoPermiso);
-                    while ($stmtPermisos->fetch()) $permisos[] = $codigoPermiso;
-                }
-                $stmtPermisos->close();
-            }
+            $permisos = obtenerPermisosUsuario($conexion, (int)$id, (int)$rol, (int)$esAdministrador === 1);
 
             echo json_encode([
                 "rpta" => "si",

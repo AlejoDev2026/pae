@@ -1,0 +1,21 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/PlaneacionProgramasHelper.php';
+try {
+    programasValidarMetodo('POST'); $usuario = programasUsuarioAutenticado(); $entrada = programasEntrada();
+    $entradaIds = ['programa' => programasTexto($entrada['idPrograma'] ?? ''), 'institucion' => programasTexto($entrada['institucionId'] ?? ''), 'sede' => programasTexto($entrada['sedeId'] ?? '')];
+    foreach ($entradaIds as $campo => $valor) if (!preg_match('/^[1-9][0-9]*$/', $valor)) programasFallar('La ' . $campo . ' es obligatoria y debe ser valida', 422, $campo . '_invalido');
+    $idPrograma=(int)$entradaIds['programa']; $institucionId=(int)$entradaIds['institucion']; $sedeId=(int)$entradaIds['sede']; global $conexion; $conexion->begin_transaction();
+    // Orden de bloqueo: programa, institución, sede, territorios, ciclo padre, vínculo de sede.
+    $programa=programasFila('SELECT id,nombre,estado FROM PlaneacionProgramas WHERE id=? FOR UPDATE','i',[$idPrograma]); if(!$programa) programasFallar('El programa no existe',404,'programa_no_encontrado'); if(!(int)$programa['estado']) programasFallar('El programa se encuentra inactivo',422,'programa_inactivo');
+    $institucion=programasFila('SELECT id,nombre,municipioId,estado FROM PlaneacionInstitucionesEducativas WHERE id=? FOR UPDATE','i',[$institucionId]); if(!$institucion) programasFallar('La institucion no existe',404,'institucion_no_encontrada'); if(!(int)$institucion['estado']) programasFallar('La institucion se encuentra inactiva',422,'institucion_inactiva');
+    $sede=programasFila('SELECT id,nombre,municipioId,estado FROM PlaneacionSedesEducativas WHERE id=? FOR UPDATE','i',[$sedeId]); if(!$sede) programasFallar('La sede no existe',404,'sede_no_encontrada'); if(!(int)$sede['estado']) programasFallar('La sede se encuentra inactiva',422,'sede_inactiva');
+    foreach ([(int)$institucion['municipioId'],(int)$sede['municipioId']] as $municipioId) { if(!programasFila('SELECT pm.id FROM PlaneacionProgramaMunicipios pm INNER JOIN PlaneacionMunicipios m ON m.id=pm.municipioId INNER JOIN PlaneacionProgramaDepartamentos pd ON pd.programaId=pm.programaId AND pd.departamentoId=m.departamentoId AND pd.estado=1 WHERE pm.programaId=? AND pm.municipioId=? AND pm.estado=1 FOR UPDATE','ii',[$idPrograma,$municipioId])) programasFallar('La institucion o sede no pertenece a un municipio activo del programa',409,'fuera_territorio'); }
+    $relacionesSede = programasConsultar('SELECT id,institucionId FROM PlaneacionSedesInstituciones WHERE sedeId=? AND fechaFin IS NULL FOR UPDATE','i',[$sedeId]);
+    if(count($relacionesSede)!==1 || (int)$relacionesSede[0]['institucionId']!==$institucionId) programasFallar(count($relacionesSede)>1?'La sede tiene relaciones institucionales vigentes ambiguas':'La sede no pertenece actualmente a la institucion seleccionada',409,count($relacionesSede)>1?'sede_institucion_ambigua':'sede_institucion_invalida');
+    $ciclo=programasFila('SELECT id FROM PlaneacionProgramaInstituciones WHERE programaId=? AND institucionId=? AND estado=1 AND vigente=1 FOR UPDATE','ii',[$idPrograma,$institucionId]); if(!$ciclo) programasFallar('La institucion no tiene una vinculacion activa con el programa',409,'institucion_no_vinculada');
+    if(programasFila('SELECT id FROM PlaneacionProgramaSedes WHERE programaId=? AND sedeId=? AND estado=1 AND vigente=1 FOR UPDATE','ii',[$idPrograma,$sedeId])) programasFallar('La sede ya se encuentra vinculada al programa',409,'sede_ya_vinculada');
+    $nuevo=programasEjecutar('INSERT INTO PlaneacionProgramaSedes(programaInstitucionId,programaId,institucionId,sedeId,estado,vigente,vinculadoAt,desvinculadoAt,createdBy,updatedBy,createdAt,updatedAt) VALUES(?,?,?,?,1,1,NOW(),NULL,?,?,NOW(),NOW())','iiiiii',[(int)$ciclo['id'],$idPrograma,$institucionId,$sedeId,$usuario['id'],$usuario['id']]); $conexion->commit();
+    programasResponder('si','Sede vinculada correctamente',['programaId'=>$idPrograma,'institucionId'=>$institucionId,'sedeId'=>$sedeId,'programaInstitucionId'=>(int)$ciclo['id'],'programaSedeId'=>$nuevo['insertId'],'estado'=>1,'vigente'=>1],[],201);
+} catch(Throwable $error) { programasManejarError($error,'No fue posible vincular la sede al programa'); }
+?>

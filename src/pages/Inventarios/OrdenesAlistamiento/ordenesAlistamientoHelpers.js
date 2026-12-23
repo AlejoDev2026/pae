@@ -15,6 +15,8 @@ export const ENDPOINTS_ORDENES_ALISTAMIENTO = {
     misOrdenes: "InventarioOrdenesAlistamientoMisOrdenes.php",
     iniciar: "InventarioOrdenesAlistamientoIniciar.php",
     guardarAvance: "InventarioOrdenesAlistamientoGuardarAvance.php",
+    lotesDisponibles: "InventarioOrdenesAlistamientoLotesDisponibles.php",
+    distribuirLotes: "InventarioOrdenesAlistamientoDistribuirLotes.php",
     finalizar: "InventarioOrdenesAlistamientoFinalizar.php",
 };
 

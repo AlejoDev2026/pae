@@ -22,7 +22,7 @@ function ecPermiso($input) {
     require_once __DIR__ . '/../../auth/permisos.php';
     $_POST['correoSesion'] = $input['correoSesion'] ?? '';
     $_POST['tokenSesion'] = $input['tokenSesion'] ?? '';
-    return exigirPermiso($conexion, 'inventario.operacion.gestionar');
+    return exigirPermiso($conexion, 'inventario.entradas.gestionar');
 }
 function ecOrden($id, $bloquear = false) {
     $filas = ecConsulta('SELECT id, numero, tipoDocumento, proveedor FROM InventarioOrdenesCompra WHERE id = ?' . ($bloquear ? ' FOR UPDATE' : ''), [$id]);

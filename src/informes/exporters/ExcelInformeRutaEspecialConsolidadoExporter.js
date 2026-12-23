@@ -261,13 +261,19 @@ export class ExcelInformeRutaEspecialConsolidadoExporter {
             const colUnd = colPac + 1;
             const colLotes = colUnd + 1;
             const ultimaCol = colLotes;
+            // El encabezado institucional requiere tres bloques: logo (A:B),
+            // título central y metadatos (dos columnas). Una ruta puede tener
+            // uno o ningún colegio, dejando la tabla con menos de nueve
+            // columnas; sin este mínimo los bloques del encabezado se solapan
+            // y ExcelJS rechaza la segunda combinación de celdas.
+            const ultimaColEncabezado = Math.max(ultimaCol, 9);
 
             const colLogoIni = 1;
             const colLogoFin = 2;
-            const colMetaIni = Math.max(ultimaCol - 1, 8);
-            const colMetaFin = ultimaCol;
+            const colMetaIni = ultimaColEncabezado - 1;
+            const colMetaFin = ultimaColEncabezado;
             const colCentroIni = colLogoFin + 1;
-            const colCentroFin = Math.max(colMetaIni - 1, colCentroIni);
+            const colCentroFin = colMetaIni - 1;
 
             ws.getColumn(colProducto).width = 38;
             ws.getColumn(colUnidad).width = 20;
@@ -291,7 +297,7 @@ export class ExcelInformeRutaEspecialConsolidadoExporter {
             ws.getRow(8).height = 120;
 
             for (let f = 1; f <= 16 + Math.max(productos.length, 1); f += 1) {
-                for (let c = 1; c <= ultimaCol; c += 1) {
+                for (let c = 1; c <= ultimaColEncabezado; c += 1) {
                     aplicarRelleno(ws.getCell(f, c), COLOR_FONDO);
                 }
             }
@@ -354,15 +360,15 @@ export class ExcelInformeRutaEspecialConsolidadoExporter {
             }
             ponerBordesRango(ws, 1, colMetaIni, 5, colMetaFin);
 
-            ws.mergeCells(6, 1, 6, ultimaCol);
+            ws.mergeCells(6, 1, 6, ultimaColEncabezado);
 
             const tituloCell = ws.getCell(6, 1);
             tituloCell.value = construirTextoFechaConsumo();
             aplicarFuente(tituloCell, { bold: true, size: 12 });
             aplicarAlineacion(tituloCell, { horizontal: "center", vertical: "middle" });
-            ponerBordesRango(ws, 6, 1, 6, ultimaCol);
+            ponerBordesRango(ws, 6, 1, 6, ultimaColEncabezado);
 
-            ws.mergeCells(7, 1, 7, ultimaCol);
+            ws.mergeCells(7, 1, 7, ultimaColEncabezado);
             const rutaCell = ws.getCell(7, 1);
             rutaCell.value =
                 bloqueRuta?.ruta ||
@@ -371,7 +377,7 @@ export class ExcelInformeRutaEspecialConsolidadoExporter {
                 "RUTA";
             aplicarFuente(rutaCell, { bold: true, size: 22 });
             aplicarAlineacion(rutaCell, { horizontal: "center", vertical: "middle" });
-            ponerBordesRango(ws, 7, 1, 7, ultimaCol);
+            ponerBordesRango(ws, 7, 1, 7, ultimaColEncabezado);
 
             const cellProducto = ws.getCell(8, colProducto);
             cellProducto.value = "PRODUCTO";

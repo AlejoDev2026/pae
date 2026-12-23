@@ -369,7 +369,45 @@ function oa_roles_administrativos(): array
 
 function oa_es_admin(array $usuario): bool
 {
-    return in_array((int)($usuario['rol'] ?? 0), oa_roles_administrativos(), true);
+    $idRol = (int)($usuario['rol'] ?? 0);
+
+    // Se conserva la lista configurable para instalaciones anteriores, pero la
+    // autorizacion no puede depender solamente del id numerico del rol. El
+    // modulo de permisos permite que un administrador o un usuario tenga el
+    // permiso de administrar alistamiento sin que su rol sea necesariamente 1.
+    if (in_array($idRol, oa_roles_administrativos(), true)) {
+        return true;
+    }
+
+    $idUsuario = (int)($usuario['id'] ?? 0);
+    if ($idUsuario <= 0 || $idRol <= 0) {
+        return false;
+    }
+
+    $acceso = oa_fila(
+        "SELECT
+            COALESCE(r.esAdministrador, 0) AS esAdministrador,
+            COALESCE(up.permitido, IF(rp.idPermiso IS NULL, 0, 1)) AS puedeAdministrar
+         FROM usuarios u
+         INNER JOIN Roles r
+            ON r.id = u.rol AND r.estado = 1
+         LEFT JOIN Permisos p
+            ON p.codigo = 'alistamiento.administrar' AND p.estado = 1
+         LEFT JOIN UsuariosPermisos up
+            ON up.idUsuario = u.id AND up.idPermiso = p.id
+         LEFT JOIN RolesPermisos rp
+            ON rp.idRol = u.rol AND rp.idPermiso = p.id
+         WHERE u.id = ? AND u.estado = 1
+         LIMIT 1",
+        'i',
+        [$idUsuario]
+    );
+
+    return $acceso !== null
+        && (
+            (int)($acceso['esAdministrador'] ?? 0) === 1
+            || (int)($acceso['puedeAdministrar'] ?? 0) === 1
+        );
 }
 
 function oa_requerir_admin(array $usuario): void

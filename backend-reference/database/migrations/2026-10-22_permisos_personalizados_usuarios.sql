@@ -1,0 +1,14 @@
+START TRANSACTION;
+
+CREATE TABLE IF NOT EXISTS UsuariosPermisos (
+    idUsuario INT NOT NULL,
+    idPermiso INT NOT NULL,
+    permitido TINYINT(1) NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (idUsuario, idPermiso),
+    CONSTRAINT fk_usuarios_permisos_usuario FOREIGN KEY (idUsuario) REFERENCES usuarios (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_usuarios_permisos_permiso FOREIGN KEY (idPermiso) REFERENCES Permisos (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
